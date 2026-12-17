@@ -1,0 +1,16 @@
+.pio
+.vscode/.browse.c_cpp.db*
+.vscode/c_cpp_properties.json
+.vscode/launch.json
+.vscode/ipch
+.DS_Store
+.vscode/arduino.json
+3d_model/5691 ESP32 S3 Reverse TFT Feather.step
+3d_model/5691 ESP32 S3 Reverse TFT Feather.stl
+3d_model/*.FCStd
+3d_model/*.FCStd1
+3d_model/MX1A-E1NW.STEP
+3d_model/standoffs.3mf
+.vscode/.cortex-debug.peripherals.state.json
+.vscode/.cortex-debug.registers.state.json
+build/

@@ -49,22 +49,40 @@ When the sidecar is running in normal mode it is not accessible by any network s
 ## Dependences
 
 - UTOTP-RFC6238-generator - By dirkx - which saved me a lot of work.
-- Adafruit_GFX_Library at version 1.11.5
-- Adafruit_BusIO at version 1.14.1
-- Wire at version 2.0.0
-- SPI at version 2.0.0
-- Adafruit_ST7735_and_ST7789_Library at version 1.10.0
-- Preferences at version 2.0.0
-- MultiButton at version 1.2.0
-- USB at version 2.0.0
-- WiFi at version 2.0.0
-- AsyncTCP at version 1.1.4
-- FS at version 2.0.0
-- TOTP-RC6236-generator at version 1.0.0
-- Base32-Decode at version 1.0.1
-- ESPmDNS at version 2.0.0
-- ArduinoOTA at version 2.0.0
-- WebServer
+Built and tested with the esp32 core 3.3.0 and these libraries (`make deps` installs them):
+
+- Adafruit GFX Library 1.12.1
+- Adafruit BusIO 1.17.2
+- Adafruit ST7735 and ST7789 Library 1.11.0
+- MultiButton 1.3.0
+- AsyncTCP 1.1.4
+- TOTP-RC6236-generator 1.0.0
+- Base32-Decode 1.0.1
+
+The following come with the esp32 core 3.3.0: Wire, SPI, Preferences, USB, WiFi, Network, FS, ESPmDNS, ArduinoOTA, Update, WebServer.
+
+## Building with arduino-cli
+
+You can build and flash from the command line instead of the Arduino IDE. A `Makefile` wraps [arduino-cli](https://arduino.github.io/arduino-cli/).
+
+```sh
+brew install arduino-cli   # or see the arduino-cli install guide
+make deps                  # ESP32 core 3.3.0 and libraries, pinned to tested versions
+make                       # build only
+make upload                # build and flash
+make monitor               # serial monitor at 115200 (needs DEBUG_LOG_ENABLED)
+make clean                 # remove the build directory
+```
+
+`make` rebuilds only when a source file or the `Makefile` has changed. It does not notice library or core updates, so run `make clean` after `make deps` or any other library change.
+
+`make upload` finds the board's USB port by itself, because the port name (such as `/dev/cu.usbmodem1102`) can change after a reset or replug. To pick a port yourself, run `make upload PORT=/dev/cu.usbmodemXXXX`.
+
+`make deps` installs libraries with `--no-deps` so that dependency resolution does not upgrade them past the tested versions. Note that it replaces any other installed version of those libraries.
+
+If uploading fails, hold BOOT, press RESET, release BOOT to enter the bootloader, then run `make upload` again.
+
+To build the 5 key version, set `DEVICE_MODE` to `MODE_5_KEY` in `2FA_Sidecar.ino`.
 
 ## 3D Printing
 
@@ -118,6 +136,24 @@ A note about stored values: The system does not display a value you have stored 
 
 Once everything is configured, you can reboot your sidecar. It will boot up in display mode, connect to your local WiFi, grab the time, and start displaying TOTP codes for the currently selected bank. The unit will also show up on your computer as a standard USB keyboard. When you need to provide a 2FA code, simply tap the key that corresponds to the one you want, and the sidecar will type the code for you and press enter.
 That's it your done. Your 15 second process is now less then 500ms. Your welcome.
+
+### Macro keys
+
+Any key slot can be used as a macro key instead of a TOTP key. A macro key simply types a fixed string.
+
+- **Type**: set to `Macro`. Keys without a type setting stay `TOTP`, so existing configurations keep working.
+- **Name**: the label shown on the display (shown in green, with `MACRO` on the right).
+- **Macro Text**: the string to type. It is stored separately from the TOTP Seed, so switching a key between TOTP and Macro never types the seed.
+- **Macro Enter**: choose whether to press Enter after the text. TOTP keys always press Enter.
+- **Clear this key**: erases every setting of that key (name, seed, type, macro text, Enter). Values entered in the same submission are saved after the clear.
+
+The Type and Macro Enter selectors default to `(keep current)`, so saving other settings does not change them.
+
+Only ASCII characters are typed. Other characters (Japanese, accented letters and so on) are skipped, because the USB keyboard library would turn their bytes into unrelated key presses.
+
+In the 5 key version, Key 5 sends on a single click (about 250 ms after release) so that a long press reboots without typing anything.
+
+Note: text is typed using the US keyboard layout. If your computer treats the sidecar as a JIS (or other non-US) keyboard, symbols such as `@`, `:` or `"` will come out wrong. On macOS, choose ANSI (US) in Keyboard Setup Assistant when the sidecar is first connected. The macro text is stored on the device in plain form, the same as TOTP seeds, so do not store passwords you would not store in a TOTP seed slot.
 
 ## LICENSE
 

@@ -37,7 +37,7 @@
 #define NTP_SERVER "ntp.jst.mfeed.ad.jp"
 #define TZ "JST-9"
 
-const char* mainver = "1.51f";  // Version updated
+const char* mainver = "1.60";  // Version updated
 
 #include <Adafruit_GFX.h>
 #include <Adafruit_ST7789.h>
@@ -106,9 +106,16 @@ String pin;
 
 String tfa_name[NUM_BANKS][NUM_KEYS];
 String tfa_seed[NUM_BANKS][NUM_KEYS];
+// Kept apart from tfa_seed so switching a key's type never types a TOTP seed.
+String tfa_macro[NUM_BANKS][NUM_KEYS];
+// Anything but "macro" (including unset) is TOTP, for older configs.
+String tfa_type[NUM_BANKS][NUM_KEYS];
+bool tfa_enter[NUM_BANKS][NUM_KEYS];
 
 Adafruit_ST7789 tft = Adafruit_ST7789(TFT_CS, TFT_DC, TFT_RST);
 Preferences preferences;
+
+bool isMacroKey(int bank, int key) { return tfa_type[bank][key] == "macro"; }
 
 // Function for direct button control (different detection method for each pin)
 bool checkButtonPress(int pin, bool& prev_state, unsigned long& last_change) {
@@ -241,8 +248,14 @@ void setup() {
     for (int k = 0; k < NUM_KEYS; k++) {
       String name_key = "tfa_name_" + String(b) + "_" + String(k);
       String seed_key = "tfa_seed_" + String(b) + "_" + String(k);
+      String type_key = "tfa_type_" + String(b) + "_" + String(k);
+      String enter_key = "tfa_enter_" + String(b) + "_" + String(k);
+      String macro_key = "tfa_mtxt_" + String(b) + "_" + String(k);
       tfa_name[b][k] = preferences.getString(name_key.c_str(), "");
       tfa_seed[b][k] = preferences.getString(seed_key.c_str(), "");
+      tfa_type[b][k] = preferences.getString(type_key.c_str(), "totp");
+      tfa_enter[b][k] = preferences.getString(enter_key.c_str(), "0") == "1";
+      tfa_macro[b][k] = preferences.getString(macro_key.c_str(), "");
     }
   }
   D_PRINTLN("All bank settings loaded.");
@@ -348,6 +361,7 @@ void setup() {
 
   // Initialize bank switching buttons here
   initializeBankButtons();
+  pinMode(LED_BUILTIN, OUTPUT);
 
   tft.fillScreen(ST77XX_BLACK);
   tft.setTextColor(ST77XX_WHITE);
@@ -431,6 +445,22 @@ void loop() {
 
     for (int i = 0; i < NUM_KEYS; i++) {
       int y_pos = 40 + (i * 20);
+      if (isMacroKey(current_bank, i)) {
+        // Static content: draw only on a full redraw.
+        if (full_redraw) {
+          tft.setCursor(3, y_pos);
+          tft.setTextColor(ST77XX_GREEN);
+          tft.setFont(&FreeSans12pt7b);
+          tft.print(tfa_name[current_bank][i].length() > 0
+                        ? tfa_name[current_bank][i]
+                        : String("MACRO"));
+          tft.setCursor(140, y_pos);
+          tft.setTextColor(ST77XX_WHITE);
+          tft.setFont(&FreeSans9pt7b);
+          tft.print("MACRO");
+        }
+        continue;
+      }
       if (String* otp = TOTP::currentOTP(tfa_seed[current_bank][i])) {
         if (tfa_name[current_bank][i].length() > 0) {
           if (full_redraw) {
@@ -465,22 +495,47 @@ void loop() {
     }
   }
 
+  auto sendMacro = [&](int key_index) {
+    const String& text = tfa_macro[current_bank][key_index];
+    if (text.length() == 0) return;
+    digitalWrite(LED_BUILTIN, HIGH);
+    // USBHIDKeyboard::press() treats bytes >= 0x80 as modifiers or raw
+    // keycodes (UTF-8 byte 0xB0 becomes Enter), so send ASCII only.
+    for (unsigned int i = 0; i < text.length(); i++) {
+      uint8_t c = (uint8_t)text[i];
+      if (c < 0x80) Keyboard.write(c);
+    }
+    if (tfa_enter[current_bank][key_index]) {
+      Keyboard.write(KEY_RETURN);
+    }
+    digitalWrite(LED_BUILTIN, LOW);
+  };
+
   auto sendOTP = [&](int key_index) {
     String* otp = TOTP::currentOTP(tfa_seed[current_bank][key_index]);
     if (otp && tfa_seed[current_bank][key_index].length() > 0) {
-      pinMode(LED_BUILTIN, OUTPUT);
       digitalWrite(LED_BUILTIN, HIGH);
       Keyboard.println(*otp);
       digitalWrite(LED_BUILTIN, LOW);
     }
   };
 
-  if (key1.isClick()) sendOTP(0);
-  if (key2.isClick()) sendOTP(1);
+  auto sendKey = [&](int key_index) {
+    if (isMacroKey(current_bank, key_index)) {
+      sendMacro(key_index);
+    } else {
+      sendOTP(key_index);
+    }
+  };
+
+  if (key1.isClick()) sendKey(0);
+  if (key2.isClick()) sendKey(1);
 #if NUM_KEYS == 5
-  if (key3.isClick()) sendOTP(2);
-  if (key4.isClick()) sendOTP(3);
-  if (key5.isClick()) sendOTP(4);
+  if (key3.isClick()) sendKey(2);
+  if (key4.isClick()) sendKey(3);
+  // isClick() fires on press, so a long press (reboot) would also send.
+  // isSingleClick() tells them apart, at the cost of ~250 ms delay.
+  if (key5.isSingleClick()) sendKey(4);
   if (key5.isLongClick()) ESP.restart();
 #endif
 
