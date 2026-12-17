@@ -34,13 +34,14 @@ const char HTML_HEADER[] PROGMEM = R"rawliteral(
         .form-group { display: flex; flex-wrap: wrap; align-items: center; margin-bottom: 0.5rem; }
         .form-group label { width: 100%; margin-bottom: 0.25rem; }
         .form-group input[type="text"] { flex-grow: 1; border-radius: 0.375rem; padding: 0.5rem; border: 1px solid #718096; background-color: #4a5568; color: #f7fafc; width: 100%; }
+        .form-group select { flex-grow: 1; border-radius: 0.375rem; padding: 0.5rem; border: 1px solid #718096; background-color: #4a5568; color: #f7fafc; width: 100%; }
         .settings-block { margin-bottom: 1.5rem; padding: 1rem; background-color: #1a202c; border-radius: 0.5rem; }
         .submit-container { margin-top: 2rem; text-align: center; }
         input[type="submit"] { width: 100%; padding: 0.75rem 1.5rem; border-radius: 0.5rem; font-weight: bold; font-size: 1.125rem; cursor: pointer; border: none; background-color: #4299e1; color: white; transition: background-color 0.2s; }
         input[type="submit"]:hover { background-color: #2b6cb0; }
         @media (min-width: 640px) {
             .form-group label { width: 33.333333%; margin-bottom: 0; }
-            .form-group input[type="text"] { width: auto; }
+            .form-group input[type="text"], .form-group select { width: auto; }
             input[type="submit"] { width: auto; }
         }
     </style>
@@ -51,7 +52,8 @@ const char HTML_HEADER[] PROGMEM = R"rawliteral(
             <h2>2FA-Sidecar Configuration</h2>
             <p style="font-size: 0.875rem; color: #a0aec0; margin-top: 0.25rem;">(C) 2024 Matt Perkins & fujiba - GPL</p>
         </header>
-        <p class='note'>Current settings are not displayed for security. Fill in only the fields you wish to set or update.</p>
+        <p class='note'>Current settings are not displayed for security. Fill in only the fields you wish to set or update.<br>
+        For a Macro key, put the text to type in the Seed / Text field. Macros are typed with the US keyboard layout.</p>
         <form action='/get'>
             <div class='settings-block'>
                 <h3>General Settings</h3>
@@ -180,15 +182,34 @@ void wifi_setup() {
       for (int k = 0; k < NUM_KEYS; k++) {
         char name_key[20];
         char seed_key[20];
+        char type_key[20];
+        char enter_key[20];
         sprintf(name_key, "tfa_name_%d_%d", b, k);
         sprintf(seed_key, "tfa_seed_%d_%d", b, k);
-        String key_html =
-            "<div class='form-group'><label>Key " + String(k + 1) +
-            " Name:</label><input type='text' name='" + name_key + "'></div>";
-        key_html +=
-            "<div class='form-group' style='margin-bottom: 1rem;'><label>Key " +
-            String(k + 1) + " Seed:</label><input type='text' name='" +
-            seed_key + "'></div>";
+        sprintf(type_key, "tfa_type_%d_%d", b, k);
+        sprintf(enter_key, "tfa_enter_%d_%d", b, k);
+        String key_label = "Key " + String(k + 1);
+        // select の先頭を空値にしておくのは、/get が空値を保存しない仕様のため。
+        // 既定で totp 等を選ばせると、他の項目を保存しただけで種別が上書きされる。
+        String key_html = "<div class='form-group'><label>" + key_label +
+                          " Type:</label><select name='" + type_key +
+                          "'><option value=''>(keep current)</option>"
+                          "<option value='totp'>TOTP</option>"
+                          "<option value='macro'>Macro</option>"
+                          "</select></div>";
+        key_html += "<div class='form-group'><label>" + key_label +
+                    " Name:</label><input type='text' name='" + name_key +
+                    "'></div>";
+        key_html += "<div class='form-group'><label>" + key_label +
+                    " Seed / Text:</label><input type='text' name='" +
+                    seed_key + "'></div>";
+        key_html += "<div class='form-group' style='margin-bottom: 1rem;'>"
+                    "<label>" + key_label +
+                    " Macro Enter:</label><select name='" + enter_key +
+                    "'><option value=''>(keep current)</option>"
+                    "<option value='1'>Send Enter after text</option>"
+                    "<option value='0'>No Enter</option>"
+                    "</select></div>";
         html += key_html;
       }
       html += "</div>";

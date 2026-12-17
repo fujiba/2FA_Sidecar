@@ -119,6 +119,19 @@ A note about stored values: The system does not display a value you have stored 
 Once everything is configured, you can reboot your sidecar. It will boot up in display mode, connect to your local WiFi, grab the time, and start displaying TOTP codes for the currently selected bank. The unit will also show up on your computer as a standard USB keyboard. When you need to provide a 2FA code, simply tap the key that corresponds to the one you want, and the sidecar will type the code for you and press enter.
 That's it your done. Your 15 second process is now less then 500ms. Your welcome.
 
+### Macro keys
+
+Any key slot can be used as a macro key instead of a TOTP key. A macro key simply types a fixed string.
+
+- **Type**: set to `Macro`. Keys without a type setting stay `TOTP`, so existing configurations keep working.
+- **Name**: the label shown on the display (shown in green, with `MACRO` on the right).
+- **Seed / Text**: the string to type.
+- **Macro Enter**: choose whether to press Enter after the text. TOTP keys always press Enter.
+
+The Type and Macro Enter selectors default to `(keep current)`, so saving other settings does not change them.
+
+Note: text is typed using the US keyboard layout. If your computer treats the sidecar as a JIS (or other non-US) keyboard, symbols such as `@`, `:` or `"` will come out wrong. On macOS, choose ANSI (US) in Keyboard Setup Assistant when the sidecar is first connected. The macro text is stored on the device in plain form, the same as TOTP seeds, so do not store passwords you would not store in a TOTP seed slot.
+
 ## LICENSE
 
 This program is free software: you can redistribute it and/or modify
