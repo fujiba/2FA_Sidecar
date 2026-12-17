@@ -66,6 +66,29 @@ When the sidecar is running in normal mode it is not accessible by any network s
 - ArduinoOTA at version 2.0.0
 - WebServer
 
+## Building with arduino-cli
+
+You can build and flash from the command line instead of the Arduino IDE. A `Makefile` wraps [arduino-cli](https://arduino.github.io/arduino-cli/).
+
+```sh
+brew install arduino-cli   # or see the arduino-cli install guide
+make deps                  # ESP32 core 3.3.0 and libraries, pinned to tested versions
+make                       # build only
+make upload                # build and flash
+make monitor               # serial monitor at 115200 (needs DEBUG_LOG_ENABLED)
+make clean                 # remove the build directory
+```
+
+`make` rebuilds only when a source file or the `Makefile` has changed. It does not notice library or core updates, so run `make clean` after `make deps` or any other library change.
+
+`make upload` finds the board's USB port by itself, because the port name (such as `/dev/cu.usbmodem1102`) can change after a reset or replug. To pick a port yourself, run `make upload PORT=/dev/cu.usbmodemXXXX`.
+
+`make deps` installs libraries with `--no-deps` so that dependency resolution does not upgrade them past the tested versions. Note that it replaces any other installed version of those libraries.
+
+If uploading fails, hold BOOT, press RESET, release BOOT to enter the bootloader, then run `make upload` again.
+
+To build the 5 key version, set `DEVICE_MODE` to `MODE_5_KEY` in `2FA_Sidecar.ino`.
+
 ## 3D Printing
 
 The 3d model is based on cherry mx macro pad by LeoAnth found on thingiverse. I remixed that design to fit the Reverse TFT Feather it also has a pin hole so you can access the reset button externally so once complete the boot loader can be accessed. It prints fine without supports on my snap maker in both ABS and PLA. Print it upside down with no special options. The Lid can then be glued in place once the project is complete and tested. There are also two small plastic squares that can be used to hold the feather in position. Use a drop of glue to hold them in position. I then just used 6 drops of super glue to afix the bottom.
