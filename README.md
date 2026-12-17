@@ -125,10 +125,15 @@ Any key slot can be used as a macro key instead of a TOTP key. A macro key simpl
 
 - **Type**: set to `Macro`. Keys without a type setting stay `TOTP`, so existing configurations keep working.
 - **Name**: the label shown on the display (shown in green, with `MACRO` on the right).
-- **Seed / Text**: the string to type.
+- **Macro Text**: the string to type. It is stored separately from the TOTP Seed, so switching a key between TOTP and Macro never types the seed.
 - **Macro Enter**: choose whether to press Enter after the text. TOTP keys always press Enter.
+- **Clear this key**: erases every setting of that key (name, seed, type, macro text, Enter). Values entered in the same submission are saved after the clear.
 
 The Type and Macro Enter selectors default to `(keep current)`, so saving other settings does not change them.
+
+Only ASCII characters are typed. Other characters (Japanese, accented letters and so on) are skipped, because the USB keyboard library would turn their bytes into unrelated key presses.
+
+In the 5 key version, Key 5 sends on a single click (about 250 ms after release) so that a long press reboots without typing anything.
 
 Note: text is typed using the US keyboard layout. If your computer treats the sidecar as a JIS (or other non-US) keyboard, symbols such as `@`, `:` or `"` will come out wrong. On macOS, choose ANSI (US) in Keyboard Setup Assistant when the sidecar is first connected. The macro text is stored on the device in plain form, the same as TOTP seeds, so do not store passwords you would not store in a TOTP seed slot.
 

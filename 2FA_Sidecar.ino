@@ -105,9 +105,10 @@ String password;
 String pin;
 
 String tfa_name[NUM_BANKS][NUM_KEYS];
-// TOTP のときは Base32 シード、マクロのときは送信する文字列を入れる。
-// 保存キーを増やさず既存の設定画面・NVS 構成をそのまま使うため兼用にしている。
 String tfa_seed[NUM_BANKS][NUM_KEYS];
+// マクロで送る文字列。TOTP シードと別キーにしているのは、種別を切り替えた
+// ときにシードがマクロとして平文で打ち出される事故を防ぐため。
+String tfa_macro[NUM_BANKS][NUM_KEYS];
 // キーの種別。"macro" 以外（未設定含む）は既存互換のため TOTP として扱う。
 String tfa_type[NUM_BANKS][NUM_KEYS];
 // マクロ送信後に Enter を送るか。TOTP は従来どおり常に Enter を送る。
@@ -251,10 +252,12 @@ void setup() {
       String seed_key = "tfa_seed_" + String(b) + "_" + String(k);
       String type_key = "tfa_type_" + String(b) + "_" + String(k);
       String enter_key = "tfa_enter_" + String(b) + "_" + String(k);
+      String macro_key = "tfa_mtxt_" + String(b) + "_" + String(k);
       tfa_name[b][k] = preferences.getString(name_key.c_str(), "");
       tfa_seed[b][k] = preferences.getString(seed_key.c_str(), "");
       tfa_type[b][k] = preferences.getString(type_key.c_str(), "totp");
       tfa_enter[b][k] = preferences.getString(enter_key.c_str(), "0") == "1";
+      tfa_macro[b][k] = preferences.getString(macro_key.c_str(), "");
     }
   }
   D_PRINTLN("All bank settings loaded.");
@@ -495,13 +498,17 @@ void loop() {
   }
 
   auto sendMacro = [&](int key_index) {
-    const String& text = tfa_seed[current_bank][key_index];
+    const String& text = tfa_macro[current_bank][key_index];
     if (text.length() == 0) return;
     digitalWrite(LED_BUILTIN, HIGH);
+    // USBHIDKeyboard::press() は 0x80 以上を修飾キー・生キーコードとして扱う
+    // （例: UTF-8 の 0xB0 が Enter になる）。誤操作を防ぐため ASCII 以外は捨てる。
+    for (unsigned int i = 0; i < text.length(); i++) {
+      uint8_t c = (uint8_t)text[i];
+      if (c < 0x80) Keyboard.write(c);
+    }
     if (tfa_enter[current_bank][key_index]) {
-      Keyboard.println(text);
-    } else {
-      Keyboard.print(text);
+      Keyboard.write(KEY_RETURN);
     }
     digitalWrite(LED_BUILTIN, LOW);
   };
@@ -528,7 +535,9 @@ void loop() {
 #if NUM_KEYS == 5
   if (key3.isClick()) sendKey(2);
   if (key4.isClick()) sendKey(3);
-  if (key5.isClick()) sendKey(4);
+  // isClick() は押した瞬間に発火するので、長押し（再起動）でも送信されてしまう。
+  // Key 5 だけは長押しと区別できる isSingleClick() を使う（約250ms遅れる）。
+  if (key5.isSingleClick()) sendKey(4);
   if (key5.isLongClick()) ESP.restart();
 #endif
 

@@ -53,7 +53,8 @@ const char HTML_HEADER[] PROGMEM = R"rawliteral(
             <p style="font-size: 0.875rem; color: #a0aec0; margin-top: 0.25rem;">(C) 2024 Matt Perkins & fujiba - GPL</p>
         </header>
         <p class='note'>Current settings are not displayed for security. Fill in only the fields you wish to set or update.<br>
-        For a Macro key, put the text to type in the Seed / Text field. Macros are typed with the US keyboard layout.</p>
+        Macro text is typed with the US keyboard layout. Only ASCII characters are sent; others are skipped.<br>
+        Check "Clear this key" to erase all settings of that key.</p>
         <form action='/get'>
             <div class='settings-block'>
                 <h3>General Settings</h3>
@@ -184,10 +185,14 @@ void wifi_setup() {
         char seed_key[20];
         char type_key[20];
         char enter_key[20];
+        char macro_key[20];
+        char clear_key[20];
         sprintf(name_key, "tfa_name_%d_%d", b, k);
         sprintf(seed_key, "tfa_seed_%d_%d", b, k);
         sprintf(type_key, "tfa_type_%d_%d", b, k);
         sprintf(enter_key, "tfa_enter_%d_%d", b, k);
+        sprintf(macro_key, "tfa_mtxt_%d_%d", b, k);
+        sprintf(clear_key, "tfa_clear_%d_%d", b, k);
         String key_label = "Key " + String(k + 1);
         // select の先頭を空値にしておくのは、/get が空値を保存しない仕様のため。
         // 既定で totp 等を選ばせると、他の項目を保存しただけで種別が上書きされる。
@@ -201,15 +206,22 @@ void wifi_setup() {
                     " Name:</label><input type='text' name='" + name_key +
                     "'></div>";
         key_html += "<div class='form-group'><label>" + key_label +
-                    " Seed / Text:</label><input type='text' name='" +
+                    " TOTP Seed:</label><input type='text' name='" +
                     seed_key + "'></div>";
-        key_html += "<div class='form-group' style='margin-bottom: 1rem;'>"
+        key_html += "<div class='form-group'><label>" + key_label +
+                    " Macro Text:</label><input type='text' name='" +
+                    macro_key + "'></div>";
+        key_html += "<div class='form-group'>"
                     "<label>" + key_label +
                     " Macro Enter:</label><select name='" + enter_key +
                     "'><option value=''>(keep current)</option>"
                     "<option value='1'>Send Enter after text</option>"
                     "<option value='0'>No Enter</option>"
                     "</select></div>";
+        key_html += "<div class='form-group' style='margin-bottom: 1rem;'>"
+                    "<label>" + key_label +
+                    " Clear:</label><label style='width: auto;'><input type='checkbox' name='" +
+                    clear_key + "' value='1'> Clear this key</label></div>";
         html += key_html;
       }
       html += "</div>";
@@ -226,7 +238,23 @@ void wifi_setup() {
     String log = "";
     int saved_count = 0;
 
+    // 先に Clear 指定のキーを消す。同じ送信で新しい値が入っていれば、
+    // 後段でそれが保存される（= そのキーを初期化してから設定し直す）。
+    for (int b = 0; b < NUM_BANKS; b++) {
+      for (int k = 0; k < NUM_KEYS; k++) {
+        String suffix = String(b) + "_" + String(k);
+        if (server.arg("tfa_clear_" + suffix) != "1") continue;
+        const char* fields[] = {"tfa_name_", "tfa_seed_", "tfa_type_",
+                                "tfa_enter_", "tfa_mtxt_"};
+        for (const char* f : fields) {
+          preferences.remove((String(f) + suffix).c_str());
+        }
+        log += "clear " + suffix + ", ";
+      }
+    }
+
     for (int i = 0; i < server.args(); i++) {
+      if (server.argName(i).startsWith("tfa_clear_")) continue;
       if (server.arg(i).length() > 0) {
         preferences.putString(server.argName(i).c_str(), server.arg(i));
         log += server.argName(i) + ", ";
