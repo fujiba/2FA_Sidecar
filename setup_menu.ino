@@ -194,8 +194,8 @@ void wifi_setup() {
         sprintf(macro_key, "tfa_mtxt_%d_%d", b, k);
         sprintf(clear_key, "tfa_clear_%d_%d", b, k);
         String key_label = "Key " + String(k + 1);
-        // select の先頭を空値にしておくのは、/get が空値を保存しない仕様のため。
-        // 既定で totp 等を選ばせると、他の項目を保存しただけで種別が上書きされる。
+        // Default to an empty option: /get skips empty values, so any
+        // preselected value would overwrite the setting on every save.
         String key_html = "<div class='form-group'><label>" + key_label +
                           " Type:</label><select name='" + type_key +
                           "'><option value=''>(keep current)</option>"
@@ -238,8 +238,7 @@ void wifi_setup() {
     String log = "";
     int saved_count = 0;
 
-    // 先に Clear 指定のキーを消す。同じ送信で新しい値が入っていれば、
-    // 後段でそれが保存される（= そのキーを初期化してから設定し直す）。
+    // Clear first, so values sent with the same request are saved afterwards.
     for (int b = 0; b < NUM_BANKS; b++) {
       for (int k = 0; k < NUM_KEYS; k++) {
         String suffix = String(b) + "_" + String(k);

@@ -106,12 +106,10 @@ String pin;
 
 String tfa_name[NUM_BANKS][NUM_KEYS];
 String tfa_seed[NUM_BANKS][NUM_KEYS];
-// マクロで送る文字列。TOTP シードと別キーにしているのは、種別を切り替えた
-// ときにシードがマクロとして平文で打ち出される事故を防ぐため。
+// Kept apart from tfa_seed so switching a key's type never types a TOTP seed.
 String tfa_macro[NUM_BANKS][NUM_KEYS];
-// キーの種別。"macro" 以外（未設定含む）は既存互換のため TOTP として扱う。
+// Anything but "macro" (including unset) is TOTP, for older configs.
 String tfa_type[NUM_BANKS][NUM_KEYS];
-// マクロ送信後に Enter を送るか。TOTP は従来どおり常に Enter を送る。
 bool tfa_enter[NUM_BANKS][NUM_KEYS];
 
 Adafruit_ST7789 tft = Adafruit_ST7789(TFT_CS, TFT_DC, TFT_RST);
@@ -448,7 +446,7 @@ void loop() {
     for (int i = 0; i < NUM_KEYS; i++) {
       int y_pos = 40 + (i * 20);
       if (isMacroKey(current_bank, i)) {
-        // マクロは内容が変わらないので全面再描画のときだけ描く
+        // Static content: draw only on a full redraw.
         if (full_redraw) {
           tft.setCursor(3, y_pos);
           tft.setTextColor(ST77XX_GREEN);
@@ -501,8 +499,8 @@ void loop() {
     const String& text = tfa_macro[current_bank][key_index];
     if (text.length() == 0) return;
     digitalWrite(LED_BUILTIN, HIGH);
-    // USBHIDKeyboard::press() は 0x80 以上を修飾キー・生キーコードとして扱う
-    // （例: UTF-8 の 0xB0 が Enter になる）。誤操作を防ぐため ASCII 以外は捨てる。
+    // USBHIDKeyboard::press() treats bytes >= 0x80 as modifiers or raw
+    // keycodes (UTF-8 byte 0xB0 becomes Enter), so send ASCII only.
     for (unsigned int i = 0; i < text.length(); i++) {
       uint8_t c = (uint8_t)text[i];
       if (c < 0x80) Keyboard.write(c);
@@ -535,8 +533,8 @@ void loop() {
 #if NUM_KEYS == 5
   if (key3.isClick()) sendKey(2);
   if (key4.isClick()) sendKey(3);
-  // isClick() は押した瞬間に発火するので、長押し（再起動）でも送信されてしまう。
-  // Key 5 だけは長押しと区別できる isSingleClick() を使う（約250ms遅れる）。
+  // isClick() fires on press, so a long press (reboot) would also send.
+  // isSingleClick() tells them apart, at the cost of ~250 ms delay.
   if (key5.isSingleClick()) sendKey(4);
   if (key5.isLongClick()) ESP.restart();
 #endif

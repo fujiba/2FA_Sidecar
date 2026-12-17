@@ -49,22 +49,17 @@ When the sidecar is running in normal mode it is not accessible by any network s
 ## Dependences
 
 - UTOTP-RFC6238-generator - By dirkx - which saved me a lot of work.
-- Adafruit_GFX_Library at version 1.11.5
-- Adafruit_BusIO at version 1.14.1
-- Wire at version 2.0.0
-- SPI at version 2.0.0
-- Adafruit_ST7735_and_ST7789_Library at version 1.10.0
-- Preferences at version 2.0.0
-- MultiButton at version 1.2.0
-- USB at version 2.0.0
-- WiFi at version 2.0.0
-- AsyncTCP at version 1.1.4
-- FS at version 2.0.0
-- TOTP-RC6236-generator at version 1.0.0
-- Base32-Decode at version 1.0.1
-- ESPmDNS at version 2.0.0
-- ArduinoOTA at version 2.0.0
-- WebServer
+Built and tested with the esp32 core 3.3.0 and these libraries (`make deps` installs them):
+
+- Adafruit GFX Library 1.12.1
+- Adafruit BusIO 1.17.2
+- Adafruit ST7735 and ST7789 Library 1.11.0
+- MultiButton 1.3.0
+- AsyncTCP 1.1.4
+- TOTP-RC6236-generator 1.0.0
+- Base32-Decode 1.0.1
+
+The following come with the esp32 core 3.3.0: Wire, SPI, Preferences, USB, WiFi, Network, FS, ESPmDNS, ArduinoOTA, Update, WebServer.
 
 ## Building with arduino-cli
 
